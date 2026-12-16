@@ -1,0 +1,1663 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>北海岸頭足類作釣助手</title>
+
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+
+  <style>
+    /* =================================================================
+       [可調整設定區] API 金鑰、端點與安全門檻參數
+       ================================================================= */
+    const_STYLE_NOTE: {
+    }
+  </style>
+
+  <style>
+    :root {
+      --bg-primary: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-subtle: #f8fafc;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --border-color: #cbd5e1;
+      --accent: #0284c7;
+      --accent-soft: #e0f2fe;
+      --danger-bg: #b91c1c;
+      --danger-fg: #ffffff;
+      --warn-bg: #f59e0b;
+      --warn-fg: #111827;
+      --unknown-bg: #475569;
+      --unknown-fg: #ffffff;
+      --safe-bg: #ecfdf5;
+      --safe-border: #10b981;
+      --safe-fg: #065f46;
+      --active-col: #e0f2fe;
+    }
+
+    body.night-mode {
+      --bg-primary: #070b14;
+      --bg-card: #111827;
+      --bg-subtle: #172033;
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --border-color: #263349;
+      --accent: #38bdf8;
+      --accent-soft: #172554;
+      --danger-bg: #7f1d1d;
+      --danger-fg: #fecaca;
+      --warn-bg: #b45309;
+      --warn-fg: #fef3c7;
+      --unknown-bg: #334155;
+      --unknown-fg: #f1f5f9;
+      --safe-bg: #062e24;
+      --safe-border: #059669;
+      --safe-fg: #a7f3d0;
+      --active-col: #1e3a5f;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-primary);
+      font-size: 17px;
+      line-height: 1.55;
+      padding-bottom: 48px;
+      transition: background-color 0.2s, color 0.2s;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background-color: var(--bg-card);
+      border-bottom: 1px solid var(--border-color);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
+
+    header h1 {
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    button {
+      min-height: 44px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background-color: var(--accent);
+      color: #ffffff;
+      font-size: 0.98rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      touch-action: manipulation;
+    }
+
+    button:active {
+      transform: scale(0.98);
+      opacity: 0.9;
+    }
+
+    button.btn-ghost {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+      border-color: var(--border-color);
+    }
+
+    button.btn-danger-outline {
+      background-color: transparent;
+      color: #ef4444;
+      border-color: #ef4444;
+    }
+
+    /* 安全橫幅 */
+    #safety-banner {
+      padding: 14px 16px;
+      font-size: 1.02rem;
+      font-weight: 700;
+      border-bottom: 2px solid rgba(0, 0, 0, 0.15);
+    }
+
+    .safety-red {
+      background-color: var(--danger-bg);
+      color: var(--danger-fg);
+    }
+
+    .safety-yellow {
+      background-color: var(--warn-bg);
+      color: var(--warn-fg);
+    }
+
+    .safety-unknown {
+      background-color: var(--unknown-bg);
+      color: var(--unknown-fg);
+    }
+
+    .safety-normal {
+      background-color: var(--safe-bg);
+      color: var(--safe-fg);
+      border-bottom-color: var(--safe-border) !important;
+    }
+
+    /* API 錯誤提示 */
+    #error-banner {
+      display: none;
+      margin: 12px 14px 0;
+      padding: 12px 14px;
+      border-radius: 10px;
+      background-color: #fef2f2;
+      color: #991b1b;
+      border: 1px solid #f87171;
+      font-size: 0.96rem;
+      font-weight: 600;
+    }
+
+    body.night-mode #error-banner {
+      background-color: #450a0a;
+      color: #fecaca;
+      border-color: #dc2626;
+    }
+
+    /* 載入中遮罩 */
+    #loading-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 2500;
+      background: rgba(2, 6, 23, 0.72);
+      color: #ffffff;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      font-size: 1.1rem;
+      font-weight: 700;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .spinner {
+      width: 44px;
+      height: 44px;
+      border: 4px solid rgba(255, 255, 255, 0.25);
+      border-top-color: #38bdf8;
+      border-radius: 50%;
+      animation: spin 0.85s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* 地圖區 */
+    #map-section {
+      position: relative;
+      width: 100%;
+      height: 52vh;
+      min-height: 340px;
+      border-bottom: 2px solid var(--border-color);
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    .map-top-hint {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 110px;
+      z-index: 500;
+      background: rgba(15, 23, 42, 0.86);
+      color: #ffffff;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      pointer-events: none;
+    }
+
+    .map-legend {
+      position: absolute;
+      bottom: 22px;
+      right: 10px;
+      z-index: 500;
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      line-height: 1.65;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+    }
+
+    .legend-title {
+      font-weight: 800;
+      margin-bottom: 4px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+      padding-bottom: 2px;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+
+    .arrow-swatch {
+      width: 20px;
+      height: 4px;
+      border-radius: 2px;
+      display: inline-block;
+      position: relative;
+    }
+
+    .arrow-swatch::after {
+      content: "";
+      position: absolute;
+      right: -1px;
+      top: -3px;
+      border-top: 5px solid transparent;
+      border-bottom: 5px solid transparent;
+    }
+
+    .swatch-wind { background: #3b82f6; }
+    .swatch-wind::after { border-left: 6px solid #3b82f6; }
+
+    .swatch-wave { background: #10b981; }
+    .swatch-wave::after { border-left: 6px solid #10b981; }
+
+    .swatch-curr { background: #f97316; }
+    .swatch-curr::after { border-left: 6px solid #f97316; }
+
+    .dot-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #ef4444;
+      border: 2px solid #ffffff;
+      box-shadow: 0 0 6px #ef4444;
+      margin: 0 4px;
+      display: inline-block;
+    }
+
+    /* 主內容 */
+    main {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .card-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+    }
+
+    .badge {
+      font-size: 0.86rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background-color: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    /* 時間切換按鈕 */
+    .time-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .time-tab {
+      min-height: 50px;
+      flex-direction: column;
+      gap: 2px;
+      padding: 6px 4px;
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      font-size: 0.95rem;
+    }
+
+    .time-tab.active {
+      background-color: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    /* 表格 */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    table {
+      width: 100%;
+      min-width: 540px;
+      border-collapse: collapse;
+      font-size: 0.96rem;
+    }
+
+    th, td {
+      padding: 10px 8px;
+      text-align: center;
+      border-bottom: 1px solid var(--border-color);
+      vertical-align: middle;
+    }
+
+    th {
+      background-color: var(--bg-subtle);
+      color: var(--text-secondary);
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    th:first-child, td:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      text-align: left;
+      font-weight: 800;
+      background-color: var(--bg-card);
+      cursor: default;
+    }
+
+    th:first-child {
+      background-color: var(--bg-subtle);
+    }
+
+    th.col-active, td.col-active {
+      background-color: var(--active-col) !important;
+    }
+
+    .missing-val {
+      color: #dc2626;
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+
+    body.night-mode .missing-val {
+      color: #fca5a5;
+    }
+
+    .notice-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background-color: var(--bg-subtle);
+      border-left: 4px solid var(--accent);
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+    }
+
+    /* 水色選擇器與木蝦建議 */
+    .water-color-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .wc-btn {
+      background-color: var(--bg-subtle);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+    }
+
+    .wc-btn.active {
+      background-color: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+    }
+
+    .egi-summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 520px) {
+      .egi-summary-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .egi-box {
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .egi-box-label {
+      font-size: 0.86rem;
+      color: var(--text-secondary);
+      margin-bottom: 4px;
+    }
+
+    .egi-box-val {
+      font-size: 1.08rem;
+      font-weight: 800;
+      color: var(--accent);
+    }
+
+    /* 手動標記地形表單 */
+    .manual-spot-panel {
+      margin-top: 12px;
+      padding: 12px;
+      border-radius: 10px;
+      background-color: var(--bg-subtle);
+      border: 1px dashed var(--border-color);
+    }
+
+    .form-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+      align-items: center;
+    }
+
+    select, input[type="text"] {
+      min-height: 44px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background-color: var(--bg-card);
+      color: var(--text-primary);
+      font-size: 0.95rem;
+      flex: 1 1 180px;
+    }
+
+    .spot-cards {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .spot-card {
+      padding: 12px;
+      border-radius: 10px;
+      background-color: var(--bg-subtle);
+      border: 1px solid var(--border-color);
+      cursor: pointer;
+    }
+
+    .spot-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+
+    .conf-pill {
+      font-size: 0.8rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background-color: #ef4444;
+      color: #ffffff;
+      white-space: nowrap;
+    }
+
+    /* 脈動紅點 */
+    .pulse-marker {
+      position: relative;
+      width: 24px;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .pulse-marker .pulse-core {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #ef4444;
+      border: 2.5px solid #ffffff;
+      z-index: 2;
+      box-shadow: 0 1px 5px rgba(0, 0, 0, 0.65);
+    }
+
+    .pulse-marker .pulse-ring {
+      position: absolute;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: rgba(239, 68, 68, 0.55);
+      animation: radarPulse 1.6s ease-out infinite;
+      z-index: 1;
+    }
+
+    @keyframes radarPulse {
+      0% { transform: scale(0.5); opacity: 0.95; }
+      100% { transform: scale(2.2); opacity: 0; }
+    }
+
+    .arrow-badge {
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 800;
+      white-space: nowrap;
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+    }
+
+    body.night-mode .leaflet-tile-pane {
+      filter: brightness(0.76) contrast(1.08);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🦑 北海岸頭足類作釣助手</h1>
+    <div class="header-actions">
+      <button id="btn-locate" type="button">📍 定位</button>
+      <button id="btn-night" type="button" class="btn-ghost">🌙 夜間</button>
+    </div>
+  </header>
+
+  <!-- 安全提醒橫幅（初始狀態：尚未選擇地點） -->
+  <div id="safety-banner" class="safety-unknown">
+    ⚠️ 尚未選擇海岸地點：目前「無法判斷安全性」。請點擊地圖選擇作釣位置，並隨時留意瘋狗浪與濕滑礁石風險。
+  </div>
+
+  <!-- API 錯誤與重試橫幅 -->
+  <div id="error-banner">
+    <span id="error-message"></span>
+    <div style="margin-top:8px;">
+      <button id="btn-retry" type="button" class="btn-danger-outline" style="min-height:38px;padding:6px 12px;font-size:0.9rem;">🔄 重新查詢</button>
+    </div>
+  </div>
+
+  <!-- 載入中提示 -->
+  <div id="loading-overlay">
+    <div class="spinner"></div>
+    <div id="loading-text">正在查詢氣象、海象、水深與地形資料...</div>
+  </div>
+
+  <!-- 地圖 -->
+  <section id="map-section">
+    <div id="map"></div>
+    <div class="map-top-hint">點擊海岸任一點查詢（預設：富基至鼻頭）</div>
+    <div class="map-legend">
+      <div class="legend-title">圖例（箭頭皆為移動方向）</div>
+      <div class="legend-row"><span class="arrow-swatch swatch-wind"></span> 風向／風速（藍）</div>
+      <div class="legend-row"><span class="arrow-swatch swatch-wave"></span> 浪向／浪高（綠）</div>
+      <div class="legend-row"><span class="arrow-swatch swatch-curr"></span> 流向／流速（橘）</div>
+      <div class="legend-row"><span class="dot-swatch"></span> 潛在釣點（有依據或手動標記）</div>
+    </div>
+  </section>
+
+  <main>
+    <!-- 即時與未來 3 小時預報 -->
+    <section class="card">
+      <div class="card-header">
+        <span class="card-title">🌊 即時與未來 3 小時（台北時間）</span>
+        <span class="badge" id="coord-badge">未選取座標</span>
+      </div>
+
+      <div class="time-tabs" id="time-tabs" style="display:none;">
+        <button type="button" class="time-tab active" data-idx="0" onclick="selectTimeSlot(0)">現在</button>
+        <button type="button" class="time-tab" data-idx="1" onclick="selectTimeSlot(1)">+1h</button>
+        <button type="button" class="time-tab" data-idx="2" onclick="selectTimeSlot(2)">+2h</button>
+        <button type="button" class="time-tab" data-idx="3" onclick="selectTimeSlot(3)">+3h</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>項目</th>
+              <th id="th-0" class="col-active" onclick="selectTimeSlot(0)">現在</th>
+              <th id="th-1" onclick="selectTimeSlot(1)">+1h</th>
+              <th id="th-2" onclick="selectTimeSlot(2)">+2h</th>
+              <th id="th-3" onclick="selectTimeSlot(3)">+3h</th>
+            </tr>
+          </thead>
+          <tbody id="forecast-tbody">
+            <tr>
+              <td colspan="5" style="text-align:center;color:var(--text-secondary);padding:18px;">
+                請先點選地圖上的海岸位置或按「定位」。
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="notice-box">
+        <strong>網格解析度限制：</strong>Open-Meteo 氣象、海象與高程/測深資料為公開網格模型，屬於區域粗估，<strong>不代表您腳下實際水深、浪況或近岸流況</strong>。若資料缺漏會顯示「無資料」並說明原因。
+      </div>
+    </section>
+
+    <!-- 木蝦建議 -->
+    <section class="card" id="egi-section">
+      <div class="card-header">
+        <span class="card-title">🦐 木蝦建議（經驗法則）</span>
+        <span class="badge" id="daylight-badge">日夜：待查詢</span>
+      </div>
+
+      <div style="font-size:0.94rem;font-weight:700;margin-bottom:6px;">請手動選擇目前水色：</div>
+      <div class="water-color-group">
+        <button type="button" class="wc-btn active" data-wc="清" onclick="setWaterColor('清')">💧 清</button>
+        <button type="button" class="wc-btn" data-wc="微濁" onclick="setWaterColor('微濁')">🌫️ 微濁</button>
+        <button type="button" class="wc-btn" data-wc="濁" onclick="setWaterColor('濁')">🟤 濁</button>
+      </div>
+
+      <div class="egi-summary-grid">
+        <div class="egi-box">
+          <div class="egi-box-label">建議木蝦號數與克數</div>
+          <div class="egi-box-val" id="egi-size-weight">請先點選地圖地點</div>
+        </div>
+        <div class="egi-box">
+          <div class="egi-box-label">建議木蝦顏色方向</div>
+          <div class="egi-box-val" id="egi-color-adv">請先點選地圖地點</div>
+        </div>
+      </div>
+
+      <div class="notice-box" id="egi-reason-box">
+        <strong>說明（經驗法則）：</strong>系統會依查詢到的水深、流速、風速、當地日出日落（日／夜）及您選擇的水色提供建議；風大或流強時會建議加重或沉降較快的型號。
+      </div>
+    </section>
+
+    <!-- 50 公尺範圍頭足類釣點 -->
+    <section class="card" id="spots-section">
+      <div class="card-header">
+        <span class="card-title">🎯 半徑 50m 頭足類釣點（軟絲／章魚／花枝）</span>
+        <span class="badge" id="osm-status-badge">OSM：未查詢</span>
+      </div>
+
+      <div class="notice-box" style="margin-top:0;margin-bottom:10px;">
+        <strong>法規與安全提醒：</strong>作釣前請務必確認該處是否屬商港、漁港管制區、軍事／保護區或公告禁釣區，切勿進入禁止進入區域或濕滑消波塊／海蝕平台。
+      </div>
+
+      <div id="osm-limitations-text" style="font-size:0.92rem;color:var(--text-secondary);">
+        點選地圖後，將以 OpenStreetMap Overpass API 查詢半徑 50 公尺內圖徵。消波塊、海草床與底質（沙泥／岩礁）若 OSM 無明確標註或無法直接驗證，將直接說明無資料。
+      </div>
+
+      <!-- 手動標記地形 -->
+      <div class="manual-spot-panel">
+        <div style="font-weight:800;font-size:0.98rem;">📌 手動標記地形（補充現場觀察）</div>
+        <div style="font-size:0.88rem;color:var(--text-secondary);margin-top:2px;">
+          若公開圖資缺少消波塊、海草床或底質資訊，可在點選基準點後手動新增紅點標記。
+        </div>
+        <div class="form-row">
+          <select id="manual-terrain-select">
+            <option value="消波塊區">消波塊區（經驗推測：章魚掩體／軟絲流邊）</option>
+            <option value="海草床／藻礁邊緣">海草床／藻礁邊緣（經驗推測：軟絲／花枝覓食帶）</option>
+            <option value="沙泥／碎石底質">沙泥／碎石底質（經驗推測：花枝貼底活動區）</option>
+            <option value="港嘴／防波堤角">港嘴／防波堤角（經驗推測：潮流交會緩流區）</option>
+          </select>
+          <input id="manual-note-input" type="text" placeholder="選填：補充站位或現場觀察" />
+          <button id="btn-add-manual-spot" type="button">＋ 標記紅點</button>
+        </div>
+      </div>
+
+      <ul class="spot-cards" id="spot-cards-list"></ul>
+    </section>
+  </main>
+
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <script>
+    /* =================================================================
+       [最上方設定區] 金鑰（若日後改用需金鑰之服務可填寫）、API 端點與安全門檻
+       ================================================================= */
+    const APP_CONFIG = {
+      // 目前使用的 Open-Meteo 與 OpenStreetMap Overpass 皆免金鑰
+      CUSTOM_API_KEY: '',
+      OPEN_METEO_WEATHER_URL: 'https://api.open-meteo.com/v1/forecast',
+      OPEN_METEO_MARINE_URL: 'https://marine-api.open-meteo.com/v1/marine',
+      OPEN_METEO_ELEVATION_URL: 'https://api.open-meteo.com/v1/elevation',
+      OVERPASS_URL: 'https://overpass-api.de/api/interpreter',
+
+      // 安全警示門檻（可依個人需求修改）
+      GUST_RED_KNOTS: 35,   // 陣風 >= 35 節：紅色「不建議作釣」
+      WAVE_RED_METERS: 2.5, // 浪高 >= 2.5 公尺：紅色「不建議作釣」
+      GUST_WARN_KNOTS: 25,  // 陣風 >= 25 節：黃色注意
+      WAVE_WARN_METERS: 1.5,// 浪高 >= 1.5 公尺：黃色注意
+
+      // 地圖箭頭像素長度上下限（依強度比例縮放）
+      ARROW_MIN_PX: 36,
+      ARROW_MAX_PX: 135,
+
+      // 預設台灣北海岸（富基至鼻頭一帶）
+      DEFAULT_CENTER: [25.215, 121.710],
+      DEFAULT_ZOOM: 12
+    };
+
+    /* =================================================================
+       狀態管理
+       ================================================================= */
+    const state = {
+      lat: null,
+      lng: null,
+      selectedSlot: 0,
+      timeSlots: [],
+      depthMeters: null,
+      depthStatusText: '尚未查詢',
+      sunriseIso: null,
+      sunsetIso: null,
+      waterColor: '清',
+      osmFeatures: [],
+      manualSpots: [],
+      spotMarkers: []
+    };
+
+    /* =================================================================
+       地圖初始化（OSM + Esri 衛星圖，保留圖資出處）
+       ================================================================= */
+    const osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '&copy; OpenStreetMap contributors'
+    });
+
+    const esriSatLayer = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      {
+        maxZoom: 19,
+        attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community'
+      }
+    );
+
+    const map = L.map('map', {
+      center: APP_CONFIG.DEFAULT_CENTER,
+      zoom: APP_CONFIG.DEFAULT_ZOOM,
+      layers: [esriSatLayer]
+    });
+
+    L.control.layers(
+      {
+        '🛰️ 衛星圖 (Esri)': esriSatLayer,
+        '🗺️ OpenStreetMap': osmLayer
+      },
+      null,
+      { position: 'topright' }
+    ).addTo(map);
+
+    const baseOverlayGroup = L.layerGroup().addTo(map);
+    const arrowOverlayGroup = L.layerGroup().addTo(map);
+
+    /* =================================================================
+       方向與單位轉換工具
+       - Open-Meteo wind_direction_10m / wave_direction：來向（0°=北風表示從北吹向南）
+       - Open-Meteo ocean_current_direction：去向（海流流往的方向）
+       ================================================================= */
+    function degToCompass(deg) {
+      if (deg === null || deg === undefined || Number.isNaN(Number(deg))) return '無資料';
+      const dirs = [
+        '北', '北北東', '東北', '東北東',
+        '東', '東南東', '東南', '南南東',
+        '南', '南南西', '西南', '西南西',
+        '西', '西北西', '西北', '北北西'
+      ];
+      const norm = ((Number(deg) % 360) + 360) % 360;
+      const idx = Math.round(norm / 22.5) % 16;
+      return `${dirs[idx]} (${Math.round(norm)}°)`;
+    }
+
+    function toMovingBearing(fromOrToDeg, isComingFrom) {
+      if (fromOrToDeg === null || fromOrToDeg === undefined || Number.isNaN(Number(fromOrToDeg))) {
+        return null;
+      }
+      const base = Number(fromOrToDeg);
+      const moving = isComingFrom ? (base + 180) : base;
+      return ((moving % 360) + 360) % 360;
+    }
+
+    function msToKnots(ms) {
+      if (ms === null || ms === undefined || Number.isNaN(Number(ms))) return null;
+      return Number((Number(ms) * 1.943844).toFixed(1));
+    }
+
+    function endpointFromPixels(lat, lng, bearingDeg, pxLen) {
+      const centerPt = map.latLngToContainerPoint([lat, lng]);
+      const rad = (bearingDeg * Math.PI) / 180;
+      const endPt = L.point(
+        centerPt.x + Math.sin(rad) * pxLen,
+        centerPt.y - Math.cos(rad) * pxLen
+      );
+      return map.containerPointToLatLng(endPt);
+    }
+
+    /* =================================================================
+       API 查詢與錯誤處理
+       ================================================================= */
+    function setLoading(show, text) {
+      const el = document.getElementById('loading-overlay');
+      if (text) document.getElementById('loading-text').textContent = text;
+      el.style.display = show ? 'flex' : 'none';
+    }
+
+    function showError(msg) {
+      const banner = document.getElementById('error-banner');
+      document.getElementById('error-message').textContent = msg;
+      banner.style.display = 'block';
+    }
+
+    function clearError() {
+      document.getElementById('error-banner').style.display = 'none';
+    }
+
+    async function queryLocation(lat, lng) {
+      state.lat = lat;
+      state.lng = lng;
+      state.manualSpots = []; // 切換新基準點時清空前次手動標記
+      clearError();
+      setLoading(true, '正在查詢氣象、海象、水深與 50m 地形...');
+
+      const wParams = new URLSearchParams({
+        latitude: lat.toFixed(5),
+        longitude: lng.toFixed(5),
+        hourly: 'temperature_2m,precipitation_probability,wind_speed_10m,wind_direction_10m,wind_gusts_10m',
+        daily: 'sunrise,sunset',
+        wind_speed_unit: 'kn',
+        timezone: 'Asia/Taipei',
+        forecast_days: 2
+      });
+
+      const mParams = new URLSearchParams({
+        latitude: lat.toFixed(5),
+        longitude: lng.toFixed(5),
+        hourly: 'wave_height,wave_direction,wave_period,ocean_current_velocity,ocean_current_direction',
+        timezone: 'Asia/Taipei',
+        forecast_days: 2
+      });
+
+      const eParams = new URLSearchParams({
+        latitude: lat.toFixed(5),
+        longitude: lng.toFixed(5)
+      });
+
+      const overpassQl = `
+        [out:json][timeout:10];
+        (
+          way(around:50,${lat.toFixed(6)},${lng.toFixed(6)})["man_made"];
+          way(around:50,${lat.toFixed(6)},${lng.toFixed(6)})["natural"];
+          way(around:50,${lat.toFixed(6)},${lng.toFixed(6)})["leisure"="marina"];
+          node(around:50,${lat.toFixed(6)},${lng.toFixed(6)})["man_made"];
+          node(around:50,${lat.toFixed(6)},${lng.toFixed(6)})["natural"];
+        );
+        out tags center;
+      `;
+
+      const [wSettled, mSettled, eSettled, oSettled] = await Promise.allSettled([
+        fetch(`${APP_CONFIG.OPEN_METEO_WEATHER_URL}?${wParams}`).then(r => r.ok ? r.json() : Promise.reject(new Error(`Weather HTTP ${r.status}`))),
+        fetch(`${APP_CONFIG.OPEN_METEO_MARINE_URL}?${mParams}`).then(r => r.ok ? r.json() : Promise.reject(new Error(`Marine HTTP ${r.status}`))),
+        fetch(`${APP_CONFIG.OPEN_METEO_ELEVATION_URL}?${eParams}`).then(r => r.ok ? r.json() : Promise.reject(new Error(`Elevation HTTP ${r.status}`))),
+        fetch(APP_CONFIG.OVERPASS_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+          body: 'data=' + encodeURIComponent(overpassQl)
+        }).then(r => r.ok ? r.json() : Promise.reject(new Error(`Overpass HTTP ${r.status}`)))
+      ]);
+
+      setLoading(false);
+
+      const failedSources = [];
+      if (wSettled.status === 'rejected') failedSources.push('Open-Meteo 天氣');
+      if (mSettled.status === 'rejected') failedSources.push('Open-Meteo 海象');
+      if (eSettled.status === 'rejected') failedSources.push('高程/水深');
+      if (oSettled.status === 'rejected') failedSources.push('OSM Overpass 地形');
+
+      if (failedSources.length > 0) {
+        showError(`部分公開服務回應異常（${failedSources.join('、')}）。無法取得的欄位已標示「無資料」，可點「重新查詢」再試一次。`);
+      }
+
+      const weatherJson = wSettled.status === 'fulfilled' ? wSettled.value : null;
+      const marineJson = mSettled.status === 'fulfilled' ? mSettled.value : null;
+      const elevJson = eSettled.status === 'fulfilled' ? eSettled.value : null;
+      const overpassJson = oSettled.status === 'fulfilled' ? oSettled.value : null;
+
+      applyResults(lat, lng, weatherJson, marineJson, elevJson, overpassJson);
+    }
+
+    /* =================================================================
+       資料解析、安全判斷、木蝦建議與釣點渲染
+       ================================================================= */
+    function parseDepth(elevJson) {
+      if (!elevJson || !Array.isArray(elevJson.elevation) || elevJson.elevation.length === 0) {
+        return { meters: null, label: '無資料（高程/水深服務未回傳）' };
+      }
+      const val = Number(elevJson.elevation[0]);
+      if (Number.isNaN(val)) {
+        return { meters: null, label: '無資料（數值無效）' };
+      }
+      if (val < 0) {
+        const d = Math.abs(val);
+        return { meters: d, label: `${d.toFixed(1)} m（網格粗估）` };
+      }
+      if (val === 0) {
+        return { meters: null, label: '無資料（網格高程 0m 岸際交界，非海面水深）' };
+      }
+      return { meters: null, label: `無資料（網格高程 +${val.toFixed(1)}m 屬陸地）` };
+    }
+
+    function getTaipeiCurrentHourIso() {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Taipei',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        hour12: false
+      }).formatToParts(new Date());
+      const mapParts = Object.fromEntries(parts.map(p => [p.type, p.value]));
+      return `${mapParts.year}-${mapParts.month}-${mapParts.day}T${mapParts.hour}:00`;
+    }
+
+    function applyResults(lat, lng, weatherJson, marineJson, elevJson, overpassJson) {
+      document.getElementById('coord-badge').textContent = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+      document.getElementById('time-tabs').style.display = 'grid';
+
+      const depthInfo = parseDepth(elevJson);
+      state.depthMeters = depthInfo.meters;
+      state.depthStatusText = depthInfo.label;
+
+      state.sunriseIso = weatherJson?.daily?.sunrise?.[0] ?? null;
+      state.sunsetIso = weatherJson?.daily?.sunset?.[0] ?? null;
+
+      const targetIso = getTaipeiCurrentHourIso();
+      const wTimes = weatherJson?.hourly?.time ?? [];
+      let startIdx = wTimes.findIndex(t => t >= targetIso);
+      if (startIdx < 0) startIdx = 0;
+
+      const mTimes = marineJson?.hourly?.time ?? [];
+      const slots = [];
+
+      for (let i = 0; i < 4; i++) {
+        const wIdx = startIdx + i;
+        const slotLabel = i === 0 ? '現在' : `+${i}h`;
+        const isoStr = wTimes[wIdx] ?? null;
+        const hhmm = isoStr ? isoStr.slice(11, 16) : '';
+
+        // 嘗試依相同時間戳對齊 Marine API；若無精準時間戳則退回同索引
+        let mIdx = isoStr && mTimes.length ? mTimes.indexOf(isoStr) : wIdx;
+        if (mIdx < 0) mIdx = wIdx;
+
+        const windDirFrom = weatherJson?.hourly?.wind_direction_10m?.[wIdx] ?? null;
+        const windSpeedKn = weatherJson?.hourly?.wind_speed_10m?.[wIdx] ?? null;
+        const windGustKn = weatherJson?.hourly?.wind_gusts_10m?.[wIdx] ?? null;
+        const tempC = weatherJson?.hourly?.temperature_2m?.[wIdx] ?? null;
+        const precipProb = weatherJson?.hourly?.precipitation_probability?.[wIdx] ?? null;
+
+        const waveDirFrom = marineJson?.hourly?.wave_direction?.[mIdx] ?? null;
+        const waveHeightM = marineJson?.hourly?.wave_height?.[mIdx] ?? null;
+        const wavePeriodS = marineJson?.hourly?.wave_period?.[mIdx] ?? null;
+        const currDirTo = marineJson?.hourly?.ocean_current_direction?.[mIdx] ?? null;
+        const currSpeedMs = marineJson?.hourly?.ocean_current_velocity?.[mIdx] ?? null;
+        const currSpeedKn = msToKnots(currSpeedMs);
+
+        slots.push({
+          label: slotLabel,
+          hhmm,
+          windDirFrom,
+          windSpeedKn: windSpeedKn !== null && !Number.isNaN(Number(windSpeedKn)) ? Number(windSpeedKn) : null,
+          windGustKn: windGustKn !== null && !Number.isNaN(Number(windGustKn)) ? Number(windGustKn) : null,
+          tempC: tempC !== null && !Number.isNaN(Number(tempC)) ? Number(tempC) : null,
+          precipProb: precipProb !== null && !Number.isNaN(Number(precipProb)) ? Number(precipProb) : null,
+          waveDirFrom,
+          waveHeightM: waveHeightM !== null && !Number.isNaN(Number(waveHeightM)) ? Number(waveHeightM) : null,
+          wavePeriodS: wavePeriodS !== null && !Number.isNaN(Number(wavePeriodS)) ? Number(wavePeriodS) : null,
+          currDirTo,
+          currSpeedKn
+        });
+      }
+
+      state.timeSlots = slots;
+
+      for (let i = 0; i < 4; i++) {
+        const s = slots[i];
+        const sub = s.hhmm ? `<br><small style="font-weight:500;opacity:0.8;">${s.hhmm}</small>` : '';
+        document.getElementById(`th-${i}`).innerHTML = `${s.label}${sub}`;
+        const tabBtn = document.querySelector(`.time-tab[data-idx="${i}"]`);
+        if (tabBtn) {
+          tabBtn.innerHTML = `<span>${s.label}</span><small style="font-size:0.78rem;opacity:0.85;">${s.hhmm || ''}</small>`;
+        }
+      }
+
+      renderForecastTable(slots);
+      evaluateSafety(slots);
+      updateEgiAdvice();
+      parseOsmAndRenderSpots(lat, lng, overpassJson, slots[0]);
+
+      state.selectedSlot = 0;
+      selectTimeSlot(0);
+
+      if (map.getZoom() < 15) {
+        map.setView([lat, lng], 16);
+      }
+    }
+
+    function fmtMissing(reason) {
+      return `<span class="missing-val">無資料${reason ? `（${reason}）` : ''}</span>`;
+    }
+
+    function renderForecastTable(slots) {
+      const tbody = document.getElementById('forecast-tbody');
+
+      const windCell = (s) => {
+        if (s.windSpeedKn === null && s.windDirFrom === null && s.windGustKn === null) {
+          return fmtMissing('氣象資料缺漏');
+        }
+        const dirStr = s.windDirFrom !== null ? `來自 ${degToCompass(s.windDirFrom)}` : '風向無資料';
+        const spdStr = s.windSpeedKn !== null ? `${s.windSpeedKn.toFixed(1)} kt` : '風速無資料';
+        const gustStr = s.windGustKn !== null ? `陣風 ${s.windGustKn.toFixed(1)} kt` : '陣風無資料';
+        return `${dirStr}<br><strong>${spdStr}</strong><br><small>${gustStr}</small>`;
+      };
+
+      const waveCell = (s) => {
+        if (s.waveHeightM === null && s.waveDirFrom === null && s.wavePeriodS === null) {
+          return fmtMissing('近岸/網格無海象資料');
+        }
+        const dirStr = s.waveDirFrom !== null ? `來自 ${degToCompass(s.waveDirFrom)}` : '浪向無資料';
+        const hStr = s.waveHeightM !== null ? `<strong>${s.waveHeightM.toFixed(1)} m</strong>` : '浪高無資料';
+        const pStr = s.wavePeriodS !== null ? `湧浪週期 ${Number(s.wavePeriodS).toFixed(0)} s` : '湧浪週期無資料';
+        return `${dirStr}<br>${hStr}<br><small>${pStr}</small>`;
+      };
+
+      const currCell = (s) => {
+        if (s.currSpeedKn === null && s.currDirTo === null) {
+          return fmtMissing('近岸/網格無流況資料');
+        }
+        const dirStr = s.currDirTo !== null ? `流向 ${degToCompass(s.currDirTo)}` : '流向無資料';
+        const spdStr = s.currSpeedKn !== null ? `<strong>${s.currSpeedKn.toFixed(1)} kt</strong>` : '流速無資料';
+        return `${dirStr}<br>${spdStr}`;
+      };
+
+      const depthCell = () => {
+        if (state.depthMeters !== null) {
+          return `<strong>${state.depthMeters.toFixed(1)} m</strong><br><small>(網格粗估)</small>`;
+        }
+        return fmtMissing(state.depthStatusText.replace(/^無資料（?|）$/g, ''));
+      };
+
+      const tempCell = (s) => s.tempC !== null ? `<strong>${s.tempC.toFixed(1)} °C</strong>` : fmtMissing();
+      const popCell = (s) => s.precipProb !== null ? `<strong>${s.precipProb}%</strong>` : fmtMissing();
+
+      tbody.innerHTML = `
+        <tr>
+          <td>風向／風速／陣風</td>
+          ${slots.map((s, idx) => `<td class="slot-td-${idx}" onclick="selectTimeSlot(${idx})">${windCell(s)}</td>`).join('')}
+        </tr>
+        <tr>
+          <td>浪向／浪高／湧浪週期</td>
+          ${slots.map((s, idx) => `<td class="slot-td-${idx}" onclick="selectTimeSlot(${idx})">${waveCell(s)}</td>`).join('')}
+        </tr>
+        <tr>
+          <td>流向／流速</td>
+          ${slots.map((s, idx) => `<td class="slot-td-${idx}" onclick="selectTimeSlot(${idx})">${currCell(s)}</td>`).join('')}
+        </tr>
+        <tr>
+          <td>水深</td>
+          ${slots.map((_, idx) => `<td class="slot-td-${idx}" onclick="selectTimeSlot(${idx})">${depthCell()}</td>`).join('')}
+        </tr>
+        <tr>
+          <td>氣溫</td>
+          ${slots.map((s, idx) => `<td class="slot-td-${idx}" onclick="selectTimeSlot(${idx})">${tempCell(s)}</td>`).join('')}
+        </tr>
+        <tr>
+          <td>降雨機率</td>
+          ${slots.map((s, idx) => `<td class="slot-td-${idx}" onclick="selectTimeSlot(${idx})">${popCell(s)}</td>`).join('')}
+        </tr>
+      `;
+    }
+
+    function evaluateSafety(slots) {
+      const banner = document.getElementById('safety-banner');
+      banner.className = '';
+
+      const redReasons = [];
+      const yellowReasons = [];
+      let hasMissingCritical = false;
+
+      slots.forEach((s) => {
+        if (s.windGustKn === null && s.windSpeedKn === null) {
+          hasMissingCritical = true;
+        } else {
+          const effectiveGust = s.windGustKn !== null ? s.windGustKn : s.windSpeedKn;
+          if (effectiveGust >= APP_CONFIG.GUST_RED_KNOTS) {
+            redReasons.push(`${s.label}風速/陣風 ${effectiveGust.toFixed(1)} 節（≥ ${APP_CONFIG.GUST_RED_KNOTS} 節）`);
+          } else if (effectiveGust >= APP_CONFIG.GUST_WARN_KNOTS) {
+            yellowReasons.push(`${s.label}風速/陣風 ${effectiveGust.toFixed(1)} 節（≥ ${APP_CONFIG.GUST_WARN_KNOTS} 節）`);
+          }
+        }
+
+        if (s.waveHeightM === null) {
+          hasMissingCritical = true;
+        } else if (s.waveHeightM >= APP_CONFIG.WAVE_RED_METERS) {
+          redReasons.push(`${s.label}浪高 ${s.waveHeightM.toFixed(1)} m（≥ ${APP_CONFIG.WAVE_RED_METERS} m）`);
+        } else if (s.waveHeightM >= APP_CONFIG.WAVE_WARN_METERS) {
+          yellowReasons.push(`${s.label}浪高 ${s.waveHeightM.toFixed(1)} m（≥ ${APP_CONFIG.WAVE_WARN_METERS} m）`);
+        }
+      });
+
+      const baseSafetyNote = '提醒：北海岸仍可能有突發瘋狗浪與濕滑礁石／消波塊風險，請穿救生衣與防滑鞋並注意退路。';
+
+      if (redReasons.length > 0) {
+        banner.classList.add('safety-red');
+        banner.innerHTML = `🛑 不建議作釣：已達紅色警戒門檻（${redReasons.join('；')}）。${baseSafetyNote}`;
+        return;
+      }
+
+      if (yellowReasons.length > 0) {
+        banner.classList.add('safety-yellow');
+        banner.innerHTML = `⚠️ 安全注意：海象偏強（${yellowReasons.join('；')}）。${hasMissingCritical ? '另部分時段海象資料缺漏，請現場觀察。' : ''} ${baseSafetyNote}`;
+        return;
+      }
+
+      if (hasMissingCritical) {
+        banner.classList.add('safety-unknown');
+        banner.innerHTML = `❓ 無法判斷安全性：部分時段風速或浪高資料缺漏，未達超標門檻不等於安全。${baseSafetyNote}`;
+        return;
+      }
+
+      banner.classList.add('safety-normal');
+      banner.innerHTML = `✅ 預報未達紅色／黃色警戒門檻（陣風 < ${APP_CONFIG.GUST_WARN_KNOTS} 節、浪高 < ${APP_CONFIG.WAVE_WARN_METERS} m）。${baseSafetyNote}`;
+    }
+
+    /* =================================================================
+       地圖三色向量箭頭（風＝藍、浪＝綠、流＝橘，皆為移動方向）
+       ================================================================= */
+    function selectTimeSlot(idx) {
+      state.selectedSlot = idx;
+      document.querySelectorAll('.time-tab').forEach((btn) => {
+        btn.classList.toggle('active', Number(btn.dataset.idx) === idx);
+      });
+      for (let i = 0; i < 4; i++) {
+        document.getElementById(`th-${i}`).classList.toggle('col-active', i === idx);
+        document.querySelectorAll(`.slot-td-${i}`).forEach((td) => {
+          td.classList.toggle('col-active', i === idx);
+        });
+      }
+      drawThreeArrows(idx);
+    }
+
+    function scaleArrowLength(val, minVal, maxVal) {
+      if (val === null || Number.isNaN(Number(val))) return null;
+      const clamped = Math.max(minVal, Math.min(maxVal, Number(val)));
+      const ratio = (clamped - minVal) / (maxVal - minVal || 1);
+      return Math.round(APP_CONFIG.ARROW_MIN_PX + ratio * (APP_CONFIG.ARROW_MAX_PX - APP_CONFIG.ARROW_MIN_PX));
+    }
+
+    function drawThreeArrows(slotIdx) {
+      arrowOverlayGroup.clearLayers();
+      if (state.lat === null || state.lng === null || !state.timeSlots[slotIdx]) return;
+
+      const s = state.timeSlots[slotIdx];
+      const lat = state.lat;
+      const lng = state.lng;
+
+      // 風與浪為「來向」-> +180° 轉為移動方向；海流為「去向」-> 直接使用
+      const specs = [
+        {
+          name: '風',
+          color: '#3b82f6',
+          val: s.windSpeedKn,
+          textVal: s.windSpeedKn !== null ? `風 ${s.windSpeedKn.toFixed(1)}kt` : null,
+          bearing: toMovingBearing(s.windDirFrom, true),
+          px: scaleArrowLength(s.windSpeedKn, 2, 35)
+        },
+        {
+          name: '浪',
+          color: '#10b981',
+          val: s.waveHeightM,
+          textVal: s.waveHeightM !== null ? `浪 ${s.waveHeightM.toFixed(1)}m` : null,
+          bearing: toMovingBearing(s.waveDirFrom, true),
+          px: scaleArrowLength(s.waveHeightM, 0.2, 2.8)
+        },
+        {
+          name: '流',
+          color: '#f97316',
+          val: s.currSpeedKn,
+          textVal: s.currSpeedKn !== null ? `流 ${s.currSpeedKn.toFixed(1)}kt` : null,
+          bearing: toMovingBearing(s.currDirTo, false),
+          px: scaleArrowLength(s.currSpeedKn, 0.1, 2.5)
+        }
+      ];
+
+      specs.forEach((item) => {
+        if (item.bearing === null || item.px === null) return;
+        const endPt = endpointFromPixels(lat, lng, item.bearing, item.px);
+        const labelPt = endpointFromPixels(lat, lng, item.bearing, item.px + 22);
+
+        L.polyline([[lat, lng], endPt], {
+          color: item.color,
+          weight: 4.5,
+          opacity: 0.95
+        }).addTo(arrowOverlayGroup);
+
+        const headIcon = L.divIcon({
+          className: '',
+          html: `<svg width="22" height="22" viewBox="0 0 24 24" style="transform:rotate(${item.bearing}deg);">
+            <polygon points="12,2 20,20 12,15 4,20" fill="${item.color}" stroke="#ffffff" stroke-width="1.5"/>
+          </svg>`,
+          iconSize: [22, 22],
+          iconAnchor: [11, 11]
+        });
+        L.marker(endPt, { icon: headIcon, interactive: false }).addTo(arrowOverlayGroup);
+
+        const badgeIcon = L.divIcon({
+          className: '',
+          html: `<span class="arrow-badge" style="background:${item.color};">${item.textVal}</span>`,
+          iconSize: [78, 22],
+          iconAnchor: [39, 11]
+        });
+        L.marker(labelPt, { icon: badgeIcon, interactive: false }).addTo(arrowOverlayGroup);
+      });
+    }
+
+    map.on('zoomend', () => {
+      if (state.lat !== null) drawThreeArrows(state.selectedSlot);
+    });
+
+    /* =================================================================
+       木蝦建議（經驗法則，依水深、流速、風速、日夜、手動水色）
+       ================================================================= */
+    function setWaterColor(wc) {
+      state.waterColor = wc;
+      document.querySelectorAll('.wc-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.wc === wc);
+      });
+      updateEgiAdvice();
+    }
+
+    function isNightNow() {
+      const nowMs = Date.now();
+      if (state.sunriseIso && state.sunsetIso) {
+        const sr = Date.parse(state.sunriseIso);
+        const ss = Date.parse(state.sunsetIso);
+        if (!Number.isNaN(sr) && !Number.isNaN(ss)) {
+          return nowMs < sr || nowMs > ss;
+        }
+      }
+      const h = new Date().getHours();
+      return h >= 18 || h < 6;
+    }
+
+    function updateEgiAdvice() {
+      if (!state.timeSlots.length) return;
+      const night = isNightNow();
+      document.getElementById('daylight-badge').textContent = night ? '日夜：夜間（依日出日落）' : '日夜：白天（依日出日落）';
+
+      const maxWind = Math.max(0, ...state.timeSlots.map(s => s.windSpeedKn ?? 0));
+      const maxCurr = Math.max(0, ...state.timeSlots.map(s => s.currSpeedKn ?? 0));
+      const depth = state.depthMeters;
+      const wc = state.waterColor;
+
+      let sizeWeight = '3.5 號標準型（約 18–20g）';
+      const weightReasons = [];
+
+      if (maxWind >= 18 || maxCurr >= 1.2 || (depth !== null && depth >= 8)) {
+        sizeWeight = '3.5 號加重／深沉型（約 22–26g+）';
+        if (maxWind >= 18) weightReasons.push(`未來 3 小時風速最高達 ${maxWind.toFixed(1)} kt，加重有助抗風切與控線`);
+        if (maxCurr >= 1.2) weightReasons.push(`流速最高達 ${maxCurr.toFixed(1)} kt，沉降較快型號較易維持泳層與敲底`);
+        if (depth !== null && depth >= 8) weightReasons.push(`網格水深約 ${depth.toFixed(1)} m，深沉型號可縮短下沉時間`);
+      } else if (depth !== null && depth <= 2.5 && maxWind < 12 && maxCurr < 0.7) {
+        sizeWeight = '3.0 號或 3.5 號淺場慢沉型（約 14–17g）';
+        weightReasons.push(`網格水深較淺（約 ${depth.toFixed(1)} m）且風流較緩，慢沉型可延長滯空並減少掛底`);
+      } else {
+        weightReasons.push(
+          depth !== null
+            ? `網格水深約 ${depth.toFixed(1)} m、風速最高 ${maxWind.toFixed(1)} kt、流速最高 ${maxCurr.toFixed(1)} kt，採標準型號折衷`
+            : `水深無資料，暫以風速最高 ${maxWind.toFixed(1)} kt、流速最高 ${maxCurr.toFixed(1)} kt 評估標準型號`
+        );
+      }
+
+      let colorAdv = '';
+      const colorReasons = [];
+
+      if (night) {
+        if (wc === '清') {
+          colorAdv = '夜光／粉紅或紫背系';
+          colorReasons.push('夜間光線弱、水色「清」，以微弱夜光或粉紅/紫背提供輪廓辨識');
+        } else {
+          colorAdv = '高對比夜光／橘紅或紅頭白身系';
+          colorReasons.push(`夜間且水色「${wc}」，高對比色系與夜光底較容易在低能見度下被發現`);
+        }
+      } else {
+        if (wc === '清') {
+          colorAdv = '藍背銀底／自然魚皮／綠背系';
+          colorReasons.push('日間且水色「清」，自然擬餌色系較不易引起警覺');
+        } else if (wc === '微濁') {
+          colorAdv = '粉紅背金底／橘背金底';
+          colorReasons.push('日間且水色「微濁」，金底與暖色系有助提高反光與辨識度');
+        } else {
+          colorAdv = '亮橘／亮粉紅／強對比金底或夜光底';
+          colorReasons.push('日間且水色「濁」，需較強對比度與反光協助頭足類定位');
+        }
+      }
+
+      document.getElementById('egi-size-weight').textContent = sizeWeight;
+      document.getElementById('egi-color-adv').textContent = colorAdv;
+      document.getElementById('egi-reason-box').innerHTML = `
+        <strong>說明（經驗法則）：</strong><br>
+        • 配重與型號：${weightReasons.join('；')}。<br>
+        • 顏色（水色選「${wc}」）：${colorReasons.join('；')}。
+      `;
+    }
+
+    /* =================================================================
+       50m 範圍頭足類釣點（OSM Overpass + 手動標記）
+       ================================================================= */
+    function parseOsmAndRenderSpots(lat, lng, overpassJson, nowSlot) {
+      const elements = overpassJson?.elements ?? [];
+      const detected = [];
+      const seen = new Set();
+
+      elements.forEach((el) => {
+        const t = el.tags || {};
+        const elLat = el.lat ?? el.center?.lat;
+        const elLng = el.lon ?? el.center?.lon;
+        if (elLat === undefined || elLng === undefined) return;
+
+        if (t.man_made === 'breakwater' || t.man_made === 'groyne' || t.man_made === 'pier') {
+          const key = `breakwater-${el.id}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            detected.push({
+              title: 'OSM 人工海岸結構（防波堤／突堤／碼頭）',
+              terrainType: `OpenStreetMap 圖徵（man_made=${t.man_made}）`,
+              species: '軟絲、章魚（經驗推測）',
+              coords: [elLat, elLng],
+              reason: '50m 內有 OSM 標註之人工堤防或突堤結構；堤緣流邊與水下結構縫隙常有頭足類停留（經驗推測）。',
+              stance: '站於堤面平穩且未禁止進入之安全處，避開浪花與濕滑邊緣。',
+              castDir: '朝堤外較深水域或流邊斜拋，回收時注意貼近結構邊緣但防掛底。',
+              source: 'OpenStreetMap Overpass API（半徑 50m 圖徵）',
+              confidence: '中'
+            });
+          }
+        } else if (t.leisure === 'marina' || t.harbour) {
+          const key = `harbour-${el.id}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            detected.push({
+              title: 'OSM 港區／泊地相關圖徵',
+              terrainType: 'OpenStreetMap 港區／泊地圖徵',
+              species: '軟絲、花枝（經驗推測）',
+              coords: [elLat, elLng],
+              reason: '50m 內含港區或泊地圖徵；港嘴或航道邊緣常有水流交換（經驗推測；請先確認港區是否禁止垂釣）。',
+              stance: '僅限合法開放垂釣且安全之岸壁，嚴禁進入航道或管制區。',
+              castDir: '朝港嘴或內外水交換處拋投，留意船隻動態。',
+              source: 'OpenStreetMap Overpass API（半徑 50m 圖徵）',
+              confidence: '中'
+            });
+          }
+        } else if (t.natural === 'reef' || t.natural === 'rock' || t.natural === 'cliff' || t.natural === 'coastline') {
+          const key = `nat-${el.id}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            detected.push({
+              title: `OSM 自然海岸／礁岩圖徵（${t.natural}）`,
+              terrainType: `OpenStreetMap 圖徵（natural=${t.natural}）`,
+              species: '軟絲、章魚、花枝（經驗推測）',
+              coords: [elLat, elLng],
+              reason: '50m 內有 OSM 海岸線或礁岩圖徵；礁石邊緣與凹槽可能提供掩體或緩流區（經驗推測）。',
+              stance: '站於高於浪襲線且穩固之岩面，隨時注意瘋狗浪與濕滑。',
+              castDir: '朝礁緣外側或溝槽方向拋投，中段作停頓誘咬。',
+              source: 'OpenStreetMap Overpass API（半徑 50m 圖徵）',
+              confidence: '低'
+            });
+          }
+        } else if (t.natural === 'beach' || t.natural === 'sand' || t.natural === 'shingle') {
+          const key = `beach-${el.id}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            detected.push({
+              title: `OSM 海灘／砂礫圖徵（${t.natural}）`,
+              terrainType: `OpenStreetMap 圖徵（natural=${t.natural}）`,
+              species: '花枝、軟絲（經驗推測）',
+              coords: [elLat, elLng],
+              reason: '50m 內有砂礫或海灘圖徵；砂礫與礁石交界處偶有花枝或軟絲覓食（經驗推測）。',
+              stance: '注意岸邊碎波與反捲流，保持安全距離。',
+              castDir: '朝近岸砂礫坡坎或礁沙交界處扇形拋投。',
+              source: 'OpenStreetMap Overpass API（半徑 50m 圖徵）',
+              confidence: '低'
+            });
+          }
+        }
+      });
+
+      state.osmFeatures = detected.slice(0, 4);
+
+      const statusBadge = document.getElementById('osm-status-badge');
+      statusBadge.textContent = overpassJson
+        ? `OSM 50m 圖徵：${state.osmFeatures.length} 筆`
+        : 'OSM：查詢失敗（無資料）';
+
+      document.getElementById('osm-limitations-text').innerHTML = `
+        <strong>圖資與資料限制說明：</strong>已查詢半徑 50m 內 OpenStreetMap 圖徵。<strong>消波塊、海草床與實際底質（沙泥／岩礁）無法從此公開 API 直接確認</strong>，若 OSM 未標註則不會憑空列為已知底質；您可在下方「手動標記地形」自行新增紅點。
+      `;
+
+      renderAllSpots();
+    }
+
+    function addManualSpot() {
+      if (state.lat === null || state.lng === null) {
+        alert('請先點選地圖上的海岸位置，再使用手動標記地形。');
+        return;
+      }
+      const terrain = document.getElementById('manual-terrain-select').value;
+      const userNote = document.getElementById('manual-note-input').value.trim();
+
+      state.manualSpots.push({
+        title: `手動標記：${terrain}`,
+        terrainType: `${terrain}（使用者手動標記）`,
+        species: '軟絲／章魚／花枝（經驗推測）',
+        coords: [state.lat, state.lng],
+        reason: userNote
+          ? `使用者現場補充：${userNote}（經驗推測）。`
+          : `使用者於基準點手動標記「${terrain}」，屬現場觀察與經驗推測。`,
+        stance: '依現場實際地形選擇安全穩固站位，避開濕滑與湧浪。',
+        castDir: '依現場水流與障礙物方向調整拋投角度，注意控線防掛。',
+        source: '使用者手動標記 + 經驗推測',
+        confidence: '低'
+      });
+
+      document.getElementById('manual-note-input').value = '';
+      renderAllSpots();
+    }
+
+    function renderAllSpots() {
+      baseOverlayGroup.clearLayers();
+      state.spotMarkers = [];
+
+      if (state.lat === null || state.lng === null) return;
+
+      // 半徑 50 公尺範圍圈與基準點
+      L.circle([state.lat, state.lng], {
+        radius: 50,
+        color: '#38bdf8',
+        weight: 2,
+        dashArray: '5,5',
+        fillColor: '#0284c7',
+        fillOpacity: 0.1
+      }).addTo(baseOverlayGroup);
+
+      L.circleMarker([state.lat, state.lng], {
+        radius: 5,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: '#0f172a',
+        fillOpacity: 1
+      }).addTo(baseOverlayGroup);
+
+      // 僅在有 OSM 依據或手動標記時放置脈動紅點；無依據不放紅點
+      const allSpots = [...state.osmFeatures, ...state.manualSpots];
+      const listEl = document.getElementById('spot-cards-list');
+
+      if (allSpots.length === 0) {
+        listEl.innerHTML = `
+          <li class="spot-card" style="cursor:default;">
+            <strong>目前無足夠地形依據放置紅點</strong><br>
+            <span style="font-size:0.9rem;color:var(--text-secondary);">
+              半徑 50m 內 OpenStreetMap 未查到明確海岸結構或礁岩／沙灘圖徵，且尚未手動標記。為避免編造釣點，地圖未放紅點；您可改點靠近堤防或礁岩處，或使用上方「手動標記地形」。
+            </span>
+          </li>
+        `;
+        return;
+      }
+
+      const pulseIcon = L.divIcon({
+        className: '',
+        html: `<div class="pulse-marker"><div class="pulse-ring"></div><div class="pulse-core"></div></div>`,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12]
+      });
+
+      listEl.innerHTML = allSpots.map((sp, i) => {
+        const popupHtml = `
+          <div style="font-size:13.5px;line-height:1.5;max-width:270px;">
+            <div style="font-weight:800;color:#b91c1c;margin-bottom:4px;">#${i + 1} ${sp.title}</div>
+            <div><strong>地形類型：</strong>${sp.terrainType}</div>
+            <div><strong>對象：</strong>${sp.species}</div>
+            <div><strong>判斷理由：</strong>${sp.reason}</div>
+            <div><strong>建議站位：</strong>${sp.stance}</div>
+            <div><strong>拋投方向：</strong>${sp.castDir}</div>
+            <div><strong>依據來源：</strong>${sp.source}</div>
+            <div><strong>可信度：</strong>${sp.confidence}</div>
+          </div>
+        `;
+
+        const marker = L.marker(sp.coords, { icon: pulseIcon })
+          .addTo(baseOverlayGroup)
+          .bindPopup(popupHtml);
+
+        state.spotMarkers.push(marker);
+
+        return `
+          <li class="spot-card" onclick="focusSpot(${i})">
+            <div class="spot-card-top">
+              <span>🔴 #${i + 1} ${sp.title}</span>
+              <span class="conf-pill">可信度：${sp.confidence}</span>
+            </div>
+            <div style="font-size:0.92rem;"><strong>地形類型：</strong>${sp.terrainType}</div>
+            <div style="font-size:0.92rem;"><strong>判斷理由：</strong>${sp.reason}</div>
+            <div style="font-size:0.92rem;"><strong>建議站位：</strong>${sp.stance}</div>
+            <div style="font-size:0.92rem;"><strong>拋投方向：</strong>${sp.castDir}</div>
+            <div style="font-size:0.86rem;color:var(--text-secondary);margin-top:4px;"><strong>依據來源：</strong>${sp.source}</div>
+          </li>
+        `;
+      }).join('');
+    }
+
+    function focusSpot(i) {
+      const m = state.spotMarkers[i];
+      if (!m) return;
+      map.panTo(m.getLatLng());
+      m.openPopup();
+    }
+
+    /* =================================================================
+       按鈕與地圖事件
+       ================================================================= */
+    map.on('click', (e) => {
+      queryLocation(e.latlng.lat, e.latlng.lng);
+    });
+
+    document.getElementById('btn-retry').addEventListener('click', () => {
+      if (state.lat !== null && state.lng !== null) {
+        queryLocation(state.lat, state.lng);
+      }
+    });
+
+    document.getElementById('btn-locate').addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        showError('此瀏覽器不支援 Geolocation 定位，請直接在地圖上點選海岸位置。');
+        return;
+      }
+      setLoading(true, '正在取得目前 GPS 位置（需 HTTPS 環境）...');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setLoading(false);
+          const { latitude, longitude } = pos.coords;
+          map.setView([latitude, longitude], 16);
+          queryLocation(latitude, longitude);
+        },
+        (err) => {
+          setLoading(false);
+          showError(`定位失敗（${err.message || '請確認已允許位置權限並使用 HTTPS 網址開啟'}）。您仍可直接點擊地圖選點。`);
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
+
+    document.getElementById('btn-night').addEventListener('click', (e) => {
+      document.body.classList.toggle('night-mode');
+      const isNight = document.body.classList.contains('night-mode');
+      e.currentTarget.textContent = isNight ? '☀️ 日間' : '🌙 夜間';
+    });
+
+    document.getElementById('btn-add-manual-spot').addEventListener('click', addManualSpot);
+  </script>
+</body>
+</html>
